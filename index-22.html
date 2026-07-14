@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Scal3 — Business Intelligence Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --ink:#F5F3FA;
+  --ink-soft:#AEB9D4;
+  --paper:#0A0E1A;
+  --paper-soft:#141A2E;
+  --line:#232B45;
+  --violet:#3B82F6;
+  --violet-deep:#93C5FD;
+  --violet-glow:#BFDBFE;
+  --violet-tint:rgba(59,130,246,0.15);
+  --gold:#FBBF24;
+  --success:#34D399;
+  --danger:#FCA5A5;
+  --radius-lg:24px;
+  --radius-md:16px;
+  --radius-sm:10px;
+  --shadow-soft:0 8px 30px rgba(0,0,0,0.35);
+  --font-display:'Space Grotesk', sans-serif;
+  --font-body:'Inter', sans-serif;
+  --font-mono:'IBM Plex Mono', monospace;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+body{
+  background:var(--paper); color:var(--ink); font-family:var(--font-body);
+  min-height:100vh; -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,.brand{font-family:var(--font-display);}
+button{font-family:var(--font-body); cursor:pointer;}
+::-webkit-scrollbar{width:6px;} ::-webkit-scrollbar-thumb{background:var(--line); border-radius:10px;}
+
+/* ---------- Layout ---------- */
+#app{display:none;}
+.shell{display:flex; min-height:100vh;}
+.sidebar{
+  width:76px; background:var(--paper-soft); border-right:1px solid var(--line);
+  display:flex; flex-direction:column; align-items:center; padding:18px 0; gap:6px;
+  position:fixed; top:0; left:0; bottom:0; z-index:20;
+}
+.sidebar .paw{font-size:22px; margin-bottom:14px;}
+.nav-item{
+  width:52px; height:52px; border-radius:var(--radius-sm); display:flex; align-items:center;
+  justify-content:center; flex-direction:column; gap:2px; color:var(--ink-soft); font-size:10px;
+  background:none; border:none; transition:.15s;
+}
+.nav-item svg{width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:1.8;}
+.nav-item.active, .nav-item:hover{background:var(--violet-tint); color:var(--violet-deep);}
+.main{margin-left:76px; flex:1; min-height:100vh; padding:22px 20px 80px;}
+@media(max-width:640px){.main{padding:18px 14px 90px;}}
+
+.topbar{display:flex; align-items:center; justify-content:space-between; margin-bottom:22px;}
+.topbar .biz-name{font-size:13px; color:var(--ink-soft);}
+.topbar .biz-name b{color:var(--ink);}
+.logout-btn{background:none; border:1px solid var(--line); color:var(--ink-soft); border-radius:100px; padding:6px 14px; font-size:12px;}
+
+.page{max-width:640px; margin:0 auto;}
+.page h1{font-size:22px; margin-bottom:4px;}
+.page .sub{color:var(--ink-soft); font-size:13.5px; margin-bottom:20px;}
+
+/* ---------- Cards ---------- */
+.card{
+  background:var(--paper-soft); border:1px solid var(--line); border-radius:var(--radius-lg);
+  padding:20px; margin-bottom:16px;
+}
+.card.tight{padding:16px;}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+.stat{background:var(--paper-soft); border:1px solid var(--line); border-radius:var(--radius-md); padding:16px;}
+.stat .label{font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-soft); margin-bottom:6px;}
+.stat .value{font-family:var(--font-display); font-size:24px; font-weight:700;}
+.stat .value.success{color:var(--success);}
+.stat .value.gold{color:var(--gold);}
+
+/* ---------- Buttons ---------- */
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  padding:12px 20px; border-radius:100px; border:none; font-weight:600; font-size:14px;
+}
+.btn-primary{background:linear-gradient(90deg, var(--violet) 0%, var(--success) 100%); color:#fff;}
+.btn-outline{background:none; border:1px solid var(--line); color:var(--ink);}
+.btn-full{width:100%;}
+.btn-sm{padding:8px 14px; font-size:12.5px;}
+
+/* ---------- Health gauge ---------- */
+.gauge-wrap{display:flex; align-items:center; gap:18px;}
+.gauge{position:relative; width:88px; height:88px; flex-shrink:0;}
+.gauge svg{transform:rotate(-90deg);}
+.gauge .num{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  font-family:var(--font-display); font-size:26px; font-weight:700;}
+.level-pill{display:inline-block; padding:3px 12px; border-radius:100px; font-size:11.5px; font-weight:600; margin-top:4px;}
+.level-Reactive{background:rgba(252,165,165,.15); color:var(--danger);}
+.level-Basic{background:rgba(251,191,36,.15); color:var(--gold);}
+.level-Developing{background:var(--violet-tint); color:var(--violet-deep);}
+.level-Optimized, .level-Elite{background:rgba(52,211,153,.15); color:var(--success);}
+
+/* ---------- Opportunity rows ---------- */
+.opp-row{display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--line);}
+.opp-row:last-child{border-bottom:none;}
+.opp-rank{width:22px; height:22px; border-radius:50%; background:var(--violet-tint); color:var(--violet-deep);
+  display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; flex-shrink:0;}
+.opp-info{flex:1; min-width:0;}
+.opp-info .name{font-size:14px; font-weight:600;}
+.opp-info .pct{font-size:11.5px; color:var(--ink-soft);}
+.opp-val{text-align:right; flex-shrink:0;}
+.opp-val .mo{color:var(--success); font-weight:700; font-size:14.5px;}
+.opp-val .yr{font-size:11px; color:var(--ink-soft);}
+.opp-bar{height:4px; background:var(--line); border-radius:4px; margin-top:6px; overflow:hidden;}
+.opp-bar-fill{height:100%; background:var(--success); border-radius:4px;}
+
+/* ---------- Automation cards ---------- */
+.chips{display:flex; gap:8px; overflow-x:auto; padding-bottom:8px; margin-bottom:16px;}
+.chip{flex-shrink:0; padding:7px 16px; border-radius:100px; font-size:12.5px; font-weight:600;
+  background:var(--paper-soft); border:1px solid var(--line); color:var(--ink-soft);}
+.chip.active{background:var(--success); color:#06231A; border-color:var(--success);}
+.auto-card{margin-bottom:14px;}
+.auto-head{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;}
+.auto-head h3{font-size:15.5px;}
+.status-pill{padding:3px 10px; border-radius:100px; font-size:11px; font-weight:600; flex-shrink:0;}
+.status-active{background:rgba(52,211,153,.15); color:var(--success);}
+.status-guided_setup{background:var(--violet-tint); color:var(--violet-deep);}
+.status-pilot_access{background:rgba(167,139,250,.18); color:#C4B5FD;}
+.status-requested{background:rgba(251,191,36,.15); color:var(--gold);}
+.status-roadmap{background:var(--line); color:var(--ink-soft);}
+.status-available{background:var(--line); color:var(--ink-soft);}
+.auto-cat{font-size:10.5px; text-transform:uppercase; color:var(--ink-soft); letter-spacing:.05em;}
+.auto-desc{font-size:13px; color:var(--ink-soft); margin:8px 0;}
+.auto-price{color:var(--success); font-weight:700; font-size:14px; margin-bottom:8px;}
+.auto-how{font-size:12px; color:var(--ink-soft); font-style:italic; margin-bottom:12px; line-height:1.5;}
+
+/* ---------- Assessment wizard ---------- */
+.progress-track{display:flex; gap:6px; margin-bottom:20px;}
+.progress-seg{flex:1; height:4px; border-radius:4px; background:var(--line);}
+.progress-seg.done{background:var(--success);}
+.field{margin-bottom:16px;}
+.field label{display:block; font-size:13px; color:var(--ink-soft); margin-bottom:6px;}
+.field input, .field select{
+  width:100%; background:var(--paper); border:1px solid var(--line); color:var(--ink);
+  border-radius:var(--radius-sm); padding:12px 14px; font-size:14px; font-family:var(--font-body);
+}
+.field input:focus, .field select:focus{outline:none; border-color:var(--violet);}
+.toggle-row{display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;}
+.toggle{width:44px; height:24px; border-radius:100px; background:var(--line); position:relative; border:none; flex-shrink:0;}
+.toggle.on{background:var(--success);}
+.toggle .knob{position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:.15s;}
+.toggle.on .knob{left:23px;}
+.wizard-nav{display:flex; gap:10px; margin-top:20px;}
+
+/* ---------- Login ---------- */
+#login{min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;}
+.login-card{max-width:380px; width:100%; text-align:center;}
+.paw-big{font-size:44px; margin-bottom:14px;}
+#login h1{font-size:22px; margin-bottom:8px;}
+#login p{color:var(--ink-soft); font-size:13.5px; margin-bottom:20px;}
+#login input{
+  width:100%; background:var(--paper-soft); border:1px solid var(--line); color:var(--ink);
+  border-radius:100px; padding:13px 18px; font-size:14px; margin-bottom:12px; text-align:center;
+}
+#loginStatus{font-size:12.5px; color:var(--ink-soft); margin-top:10px; min-height:16px;}
+
+.empty-state{text-align:center; padding:30px 20px; color:var(--ink-soft); font-size:13.5px;}
+.biz-row{display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-radius:var(--radius-md);
+  background:var(--paper-soft); border:1px solid var(--line); margin-bottom:10px;}
+.biz-row .name{font-weight:600; font-size:14.5px;}
+.biz-row .industry{font-size:12px; color:var(--ink-soft);}
+.biz-row .score-badge{font-family:var(--font-display); font-weight:700; font-size:16px; color:var(--success);
+  background:rgba(52,211,153,.12); border-radius:100px; padding:4px 12px; margin-right:10px;}
+
+.est-card{margin-bottom:12px;}
+.est-head{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:4px;}
+.est-head .name{font-weight:600; font-size:14.5px;}
+.est-head .amount{font-weight:700; color:var(--success); font-size:14.5px;}
+.est-notes{font-size:12.5px; color:var(--ink-soft); margin-bottom:10px;}
+.est-actions{display:flex; gap:8px;}
+.est-actions button{flex:1;}
+.status-pill.status-pending{background:rgba(251,191,36,.15); color:var(--gold);}
+.status-pill.status-won{background:rgba(52,211,153,.15); color:var(--success);}
+.status-pill.status-lost{background:rgba(252,165,165,.15); color:var(--danger);}
+.status-pill.status-follow_up{background:var(--violet-tint); color:var(--violet-deep);}
+
+.module-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+.module-tile{
+  background:var(--paper-soft); border:1px solid var(--line); border-radius:var(--radius-md);
+  padding:18px 12px; display:flex; flex-direction:column; align-items:center; gap:8px; color:var(--ink);
+  text-align:center; font-size:12.5px; font-weight:600;
+}
+.module-tile svg{width:26px; height:26px; stroke:var(--violet-deep); fill:none; stroke-width:1.6;}
+.module-tile:active{background:var(--violet-tint);}
+
+.advisor-q{
+  display:flex; align-items:center; justify-content:space-between; width:100%;
+  background:var(--paper-soft); border:1px solid var(--line); color:var(--ink);
+  border-radius:var(--radius-md); padding:14px 16px; margin-bottom:10px; font-size:13.5px; text-align:left;
+}
+.onboard-dots{display:flex; justify-content:center; gap:6px; margin:16px 0;}
+.onboard-dot{width:7px; height:7px; border-radius:50%; background:var(--line);}
+.onboard-dot.active{background:var(--violet);}
+.risk-item{padding:10px 0; border-bottom:1px solid var(--line); font-size:13px; color:var(--gold);}
+.risk-item:last-child{border-bottom:none;}
+.nba-card{background:linear-gradient(160deg, #101830 0%, #1B2A52 100%); border:1px solid var(--violet-tint);}
+.nba-card .eyebrow{font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--success); font-weight:700; margin-bottom:6px;}
+.nba-card p{font-size:14px; margin-bottom:10px;}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="login">
+  <div class="login-card">
+    <div class="paw-big">🐾</div>
+    <h1>Welcome to Scal3</h1>
+    <p>Sign in with the email your Founding Pilot account uses. We'll send a magic link — no password needed.</p>
+    <input type="email" id="loginEmail" placeholder="you@business.com">
+    <button class="btn btn-primary btn-full" onclick="sendMagicLink()">Send Magic Link</button>
+    <div id="loginStatus"></div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app">
+  <div class="shell">
+    <div class="sidebar">
+      <div class="paw">🐾</div>
+      <button class="nav-item active" data-page="dashboard" onclick="showPage('dashboard')">
+        <svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>
+        Home
+      </button>
+      <button class="nav-item" data-page="assessment" onclick="showPage('assessment')">
+        <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+        Scan
+      </button>
+      <button class="nav-item" data-page="opportunities" onclick="showPage('opportunities')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+        Opps
+      </button>
+      <button class="nav-item" data-page="estimates" onclick="showPage('estimates')">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>
+        Track
+      </button>
+      <button class="nav-item" data-page="automation" onclick="showPage('automation')">
+        <svg viewBox="0 0 24 24"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+        Auto
+      </button>
+      <button class="nav-item" data-page="more" onclick="showPage('more')">
+        <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+        More
+      </button>
+      <button class="nav-item" id="adminNavBtn" data-page="admin" onclick="showPage('admin')" style="display:none;">
+        <svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6l8-4z"/></svg>
+        Admin
+      </button>
+    </div>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="biz-name">Founding Pilot &middot; <b id="bizNameLabel">—</b></div>
+        <button class="logout-btn" onclick="logout()">Log Out</button>
+      </div>
+      <div id="viewingBanner" style="display:none; background:var(--violet-tint); border:1px solid var(--violet); border-radius:var(--radius-sm); padding:10px 14px; margin-bottom:16px; font-size:12.5px; display:flex; justify-content:space-between; align-items:center;">
+        <span>Viewing as <b id="viewingBizName">—</b> (admin mode)</span>
+        <button class="btn btn-outline btn-sm" onclick="exitViewAs()">Exit</button>
+      </div>
+
+      <!-- ---- DASHBOARD ---- -->
+      <div class="page" id="page-dashboard">
+        <h1>Dashboard</h1>
+        <div class="sub">Scan → Recover → Automate → Optimize → Scale</div>
+
+        <div id="dashNoAssessment" class="card empty-state" style="display:none;">
+          🐶 Revi hasn't run your Opportunity Scan yet.<br><br>
+          <button class="btn btn-primary" onclick="showPage('assessment')">Start My Scan</button>
+        </div>
+
+        <div id="dashContent" style="display:none;">
+          <div class="card nba-card" id="nbaCard">
+            <div class="eyebrow">Next Best Action</div>
+            <p id="nbaText">—</p>
+            <button class="btn btn-outline btn-sm" onclick="showPage('opportunities')">View Opportunities →</button>
+          </div>
+
+          <div class="card">
+            <div class="gauge-wrap">
+              <div class="gauge">
+                <svg width="88" height="88">
+                  <circle cx="44" cy="44" r="38" stroke="#232B45" stroke-width="8" fill="none"/>
+                  <circle id="gaugeArc" cx="44" cy="44" r="38" stroke="#34D399" stroke-width="8" fill="none"
+                    stroke-linecap="round" stroke-dasharray="238.7" stroke-dashoffset="238.7"/>
+                </svg>
+                <div class="num" id="healthScoreNum">0</div>
+              </div>
+              <div>
+                <div class="stat" style="border:none; padding:0; background:none;">
+                  <div class="label">Revenue Health Score</div>
+                  <div id="maturityLevelLabel" class="level-pill">—</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid2" style="margin-bottom:16px;">
+            <div class="stat">
+              <div class="label">Monthly Opportunity</div>
+              <div class="value success" id="monthlyOppVal">$0</div>
+            </div>
+            <div class="stat">
+              <div class="label">Annual Opportunity</div>
+              <div class="value gold" id="annualOppVal">$0</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="font-size:14px; margin-bottom:12px;">Maturity Breakdown</h3>
+            <div id="maturityBreakdown"></div>
+          </div>
+
+          <div class="card">
+            <h3 style="font-size:14px; margin-bottom:10px;">Recommended First Automations</h3>
+            <div id="recAutomations"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---- ASSESSMENT WIZARD ---- -->
+      <div class="page" id="page-assessment" style="display:none;">
+        <h1>Revenue Assessment</h1>
+        <div class="sub">Answer a few questions to uncover where revenue is leaking.</div>
+        <div class="progress-track" id="progressTrack"></div>
+        <div class="card" id="wizardCard"></div>
+      </div>
+
+      <!-- ---- OPPORTUNITIES ---- -->
+      <div class="page" id="page-opportunities" style="display:none;">
+        <h1>Opportunities</h1>
+        <div class="sub">Revenue opportunities identified from your assessment.</div>
+        <div id="oppSummary" class="grid2" style="margin-bottom:16px;"></div>
+        <div class="card" id="oppList"></div>
+      </div>
+
+      <!-- ---- AUTOMATION CENTER ---- -->
+      <div class="page" id="page-automation" style="display:none;">
+        <h1>Automation Center</h1>
+        <div class="sub">Revenue automations to run on autopilot.</div>
+        <div class="chips" id="autoChips"></div>
+        <div id="autoList"></div>
+      </div>
+
+      <!-- ---- ADMIN ---- -->
+      <div class="page" id="page-admin" style="display:none;">
+        <h1>Admin Dashboard</h1>
+        <div class="sub">Platform overview across all pilot partners.</div>
+        <div class="grid2" style="margin-bottom:16px;">
+          <div class="stat"><div class="label">Total Businesses</div><div class="value" id="adminTotalBiz">0</div></div>
+          <div class="stat"><div class="label">Assessments Run</div><div class="value" id="adminTotalAssess">0</div></div>
+          <div class="stat"><div class="label">Total Opp. Found</div><div class="value success" id="adminTotalOpp">$0</div></div>
+          <div class="stat"><div class="label">Automations Requested</div><div class="value gold" id="adminTotalAuto">0</div></div>
+        </div>
+        <h3 style="font-size:14px; margin-bottom:10px;">Pending Automation Requests</h3>
+        <div id="adminRequestsList" style="margin-bottom:24px;"></div>
+
+        <h3 style="font-size:14px; margin-bottom:10px;">Pilot Partners</h3>
+        <div id="adminBizList"></div>
+      </div>
+
+      <!-- ---- ESTIMATES ---- -->
+      <div class="page" id="page-estimates" style="display:none;">
+        <h1>Estimates Follow-Up</h1>
+        <div class="sub">Track estimates and follow-up opportunities.</div>
+
+        <div class="grid2" style="margin-bottom:16px;">
+          <div class="stat"><div class="label">Pending Estimates</div><div class="value" id="estPendingCount">0</div></div>
+          <div class="stat"><div class="label">At-Risk Revenue</div><div class="value gold" id="estAtRisk">$0</div></div>
+          <div class="stat"><div class="label">Won Revenue</div><div class="value success" id="estWonRevenue">$0</div></div>
+          <div class="stat"><div class="label">Lost Estimates</div><div class="value" id="estLostCount">0</div></div>
+        </div>
+
+        <button class="btn btn-primary btn-full" style="margin-bottom:16px;" onclick="toggleAddEstimateForm()">+ Add Estimate</button>
+
+        <div class="card" id="addEstimateForm" style="display:none;">
+          <div class="field"><label>Customer Name</label><input type="text" id="estCustomerName" placeholder="e.g. Johnson Residence"></div>
+          <div class="field"><label>Amount ($)</label><input type="number" id="estAmount" placeholder="e.g. 4500"></div>
+          <div class="field"><label>Notes</label><input type="text" id="estNotes" placeholder="e.g. Full HVAC replacement quote"></div>
+          <button class="btn btn-primary btn-full" onclick="saveEstimate()">Save Estimate</button>
+        </div>
+
+        <div id="estimatesList"></div>
+      </div>
+
+      <!-- ---- MORE (module grid) ---- -->
+      <div class="page" id="page-more" style="display:none;">
+        <h1>More</h1>
+        <div class="sub">Everything else Scal3 tracks for your business.</div>
+        <div class="module-grid">
+          <button class="module-tile" onclick="showOnboarding(true)">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.5 9a2.5 2.5 0 015 0c0 1.5-2 1.5-2 3"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>
+            <span>How Scal3 Works</span>
+          </button>
+          <button class="module-tile" onclick="showPage('team')">
+            <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+            <span>Team Intelligence</span>
+          </button>
+          <button class="module-tile" onclick="showPage('advisor')">
+            <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+            <span>AI Advisor</span>
+          </button>
+          <button class="module-tile" onclick="showPage('reports')">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M9 13h6M9 17h6M9 9h1"/></svg>
+            <span>Reports</span>
+          </button>
+          <button class="module-tile" onclick="showPage('challenges')">
+            <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+            <span>Challenges</span>
+          </button>
+          <button class="module-tile" onclick="showPage('integrations')">
+            <svg viewBox="0 0 24 24"><path d="M18 16a4 4 0 100-8 4 4 0 000 8z"/><path d="M6 16a4 4 0 100-8 4 4 0 000 8z"/><path d="M10 12h4"/></svg>
+            <span>Integrations Hub</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ---- TEAM INTELLIGENCE ---- -->
+      <div class="page" id="page-team" style="display:none;">
+        <h1>Team Intelligence</h1>
+        <div class="sub">Track team performance and revenue contribution.</div>
+        <div class="grid2" style="margin-bottom:16px;">
+          <div class="stat"><div class="label">Team Revenue</div><div class="value success" id="teamRevenue">$0</div></div>
+          <div class="stat"><div class="label">Team Size</div><div class="value" id="teamSize">0</div></div>
+        </div>
+        <button class="btn btn-primary btn-full" style="margin-bottom:16px;" onclick="toggleAddTeamForm()">+ Add Team Member</button>
+        <div class="card" id="addTeamForm" style="display:none;">
+          <div class="field"><label>Name</label><input type="text" id="tmName" placeholder="e.g. Mike Torres"></div>
+          <div class="field"><label>Role</label><input type="text" id="tmRole" placeholder="e.g. Lead Technician"></div>
+          <div class="field"><label>Revenue Generated ($)</label><input type="number" id="tmRevenue" placeholder="e.g. 18500"></div>
+          <div class="field"><label>Close Rate (%)</label><input type="number" id="tmCloseRate" placeholder="e.g. 72"></div>
+          <div class="field"><label>Jobs Done</label><input type="number" id="tmJobs" placeholder="e.g. 45"></div>
+          <button class="btn btn-primary btn-full" onclick="saveTeamMember()">Save Team Member</button>
+        </div>
+        <div id="teamList"></div>
+      </div>
+
+      <!-- ---- AI ADVISOR ---- -->
+      <div class="page" id="page-advisor" style="display:none;">
+        <h1>🐶 Ask Revi</h1>
+        <div class="sub">Select a question to get advice based on your assessment.</div>
+        <div id="advisorQuestions"></div>
+        <div class="card" id="advisorAnswer" style="display:none;"></div>
+      </div>
+
+      <!-- ---- REPORTS ---- -->
+      <div class="page" id="page-reports" style="display:none;">
+        <h1>Reports</h1>
+        <div class="sub">Executive revenue intelligence report.</div>
+        <div class="card" id="reportCard"></div>
+      </div>
+
+      <!-- ---- CHALLENGES ---- -->
+      <div class="page" id="page-challenges" style="display:none;">
+        <h1>Challenges</h1>
+        <div class="sub">Tell us what's slowing your business down — it shapes what we build next.</div>
+        <button class="btn btn-primary btn-full" style="margin-bottom:16px;" onclick="toggleAddChallengeForm()">+ Submit a Challenge</button>
+        <div class="card" id="addChallengeForm" style="display:none;">
+          <div class="field"><label>Title</label><input type="text" id="chTitle" placeholder="e.g. Losing track of follow-ups"></div>
+          <div class="field"><label>Description</label><input type="text" id="chDesc" placeholder="What's happening?"></div>
+          <div class="field"><label>Urgency</label><select id="chUrgency">
+            <option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option>
+          </select></div>
+          <div class="field"><label>Desired Outcome</label><input type="text" id="chOutcome" placeholder="What would fix it?"></div>
+          <button class="btn btn-primary btn-full" onclick="saveChallenge()">Submit</button>
+        </div>
+        <div id="challengesList"></div>
+      </div>
+
+      <!-- ---- INTEGRATIONS HUB ---- -->
+      <div class="page" id="page-integrations" style="display:none;">
+        <h1>Integrations Hub</h1>
+        <div class="sub">Connect your business tools to Scal3.</div>
+        <div class="chips" id="integChips"></div>
+        <div id="integList"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ---- ONBOARDING OVERLAY ---- -->
+<div id="onboardingOverlay" style="display:none; position:fixed; inset:0; background:rgba(10,14,26,0.92); z-index:100; align-items:center; justify-content:center; padding:20px;">
+  <div class="card" style="max-width:380px; width:100%;" id="onboardingCard"></div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://fcmxqwxupdhheepxpnyk.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_cC-_9xa690Fk62zAkSWhsw_6luegUsI';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUserId = null;
+let currentBusinessId = null;
+let currentBusiness = null;
+let latestAssessment = null;
+let latestOpportunities = [];
+let automationCatalog = [];
+let automationStatus = {};   // key -> status
+let activeCategory = 'All';
+let isAdmin = false;
+let adminHomeBusinessId = null; // admin's own linked business, if any
+let viewingAsAdmin = false;     // true when admin is looking at a partner's data
+
+const MATURITY_LEVELS = [
+  {name:'Reactive', min:0, max:24},
+  {name:'Basic', min:25, max:44},
+  {name:'Developing', min:45, max:64},
+  {name:'Optimized', min:65, max:84},
+  {name:'Elite', min:85, max:100},
+];
+
+const WIZARD_STEPS = [
+  {
+    title:'Lead Capture',
+    fields:[
+      {key:'missed_calls_month', label:'Missed calls per month', type:'number'},
+      {key:'avg_ticket', label:'Average job / ticket value ($)', type:'number'},
+      {key:'has_textback', label:'Do you text back missed calls automatically?', type:'toggle'},
+    ]
+  },
+  {
+    title:'Sales & Follow-Up',
+    fields:[
+      {key:'estimates_sent', label:'Estimates sent / month', type:'number'},
+      {key:'close_rate', label:'Estimate close rate (%)', type:'number'},
+      {key:'followup_speed', label:'Follow-up speed', type:'select', options:['Same day','Next day','2-3 days','Rarely follow up']},
+    ]
+  },
+  {
+    title:'Retention & Scheduling',
+    fields:[
+      {key:'no_show_rate', label:'No-show / cancellation rate (%)', type:'number'},
+      {key:'has_retention', label:'Do you have a maintenance / retention system?', type:'toggle'},
+      {key:'unpaid_invoices', label:'Unpaid invoices right now', type:'number'},
+    ]
+  },
+  {
+    title:'Operations & Tools',
+    fields:[
+      {key:'team_size', label:'Team size', type:'number'},
+      {key:'scheduling_process', label:'Scheduling process', type:'select', options:['Paper/whiteboard','Spreadsheet','Basic software','Advanced software']},
+      {key:'current_tools', label:'Current software / tools', type:'text'},
+    ]
+  },
+];
+
+let wizardStep = 0;
+let wizardAnswers = {};
+
+// ---------- AUTH ----------
+async function sendMagicLink(){
+  const email = document.getElementById('loginEmail').value.trim();
+  const statusEl = document.getElementById('loginStatus');
+  if(!email){ statusEl.textContent = 'Enter your email first.'; return; }
+  statusEl.textContent = 'Sending...';
+  const { error } = await sb.auth.signInWithOtp({ email, options:{ emailRedirectTo: window.location.href } });
+  statusEl.textContent = error ? ('Error: ' + error.message) : 'Check your email for the magic link.';
+}
+
+async function logout(){
+  await sb.auth.signOut();
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('login').style.display = 'flex';
+}
+
+async function initAuth(){
+  const { data:{ session } } = await sb.auth.getSession();
+  if(session){ await onAuthed(session.user); }
+  sb.auth.onAuthStateChange(async (event, session) => {
+    if(session && event === 'SIGNED_IN'){ await onAuthed(session.user); }
+  });
+}
+
+async function onAuthed(user){
+  currentUserId = user.id;
+  const { data:profile } = await sb.from('profiles').select('role, business_id').eq('id', currentUserId).single();
+
+  isAdmin = !!(profile && profile.role === 'admin');
+  adminHomeBusinessId = (profile && profile.business_id) || null;
+
+  if(!profile || (!profile.business_id && !isAdmin)){
+    document.getElementById('loginStatus').textContent = 'Your account isn\'t linked to a business yet — contact Shannon.';
+    return;
+  }
+
+  document.getElementById('login').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+
+  if(isAdmin){
+    document.getElementById('adminNavBtn').style.display = 'flex';
+    await loadAutomationCatalog();
+    await loadAdminOverview();
+    if(adminHomeBusinessId){
+      // admin also has their own business (e.g. Shannon testing Scal3 itself) — show it by default
+      await setViewingBusiness(adminHomeBusinessId, false);
+      renderDashboard();
+      showOnboarding(false);
+    } else {
+      // pure admin, no business of their own — land on Admin overview
+      showPage('admin');
+    }
+  } else {
+    await setViewingBusiness(profile.business_id, false);
+    await loadAutomationCatalog();
+    renderDashboard();
+    showOnboarding(false);
+  }
+}
+
+async function setViewingBusiness(bizId, isViewAs){
+  currentBusinessId = bizId;
+  viewingAsAdmin = isViewAs;
+  const { data:biz, error:bizErr } = await sb.from('businesses').select('*').eq('id', bizId).single();
+  if(bizErr) console.warn('business fetch error', bizErr);
+  // fallback to cached admin list if the direct lookup fails (e.g. RLS edge case)
+  currentBusiness = biz || (window.__adminBusinesses || []).find(b => b.id === bizId) || null;
+  const displayName = currentBusiness ? (currentBusiness.name || 'Unnamed business') : '—';
+  document.getElementById('bizNameLabel').textContent = displayName;
+  const banner = document.getElementById('viewingBanner');
+  if(isViewAs){
+    banner.style.display = 'flex';
+    document.getElementById('viewingBizName').textContent = displayName;
+  } else {
+    banner.style.display = 'none';
+  }
+  await loadLatestAssessment();
+  await loadAutomationCatalog();
+}
+
+async function exitViewAs(){
+  viewingAsAdmin = false;
+  document.getElementById('viewingBanner').style.display = 'none';
+  showPage('admin');
+}
+
+// ---------- ADMIN OVERVIEW ----------
+async function loadAdminOverview(){
+  const { data:businesses } = await sb.from('businesses').select('*').order('name');
+  window.__adminBusinesses = businesses || [];
+
+  const { data:assessments } = await sb.from('assessments').select('business_id, monthly_opportunity');
+  const { data:pending } = await sb.from('automation_activations').select('*').eq('status', 'requested');
+
+  const totalOpp = (assessments || []).reduce((sum, a) => sum + (Number(a.monthly_opportunity) || 0), 0);
+
+  document.getElementById('adminTotalBiz').textContent = (businesses || []).length;
+  document.getElementById('adminTotalAssess').textContent = (assessments || []).length;
+  document.getElementById('adminTotalOpp').textContent = fmtMoney(totalOpp);
+  document.getElementById('adminTotalAuto').textContent = (pending || []).length;
+
+  window.__pendingRequests = pending || [];
+  renderAdminBizList();
+  renderAdminRequests();
+}
+
+function renderAdminRequests(){
+  const el = document.getElementById('adminRequestsList');
+  const requests = window.__pendingRequests || [];
+  if(!requests.length){ el.innerHTML = '<div class="empty-state">No pending requests — all caught up.</div>'; return; }
+  el.innerHTML = requests.map(r => {
+    const biz = (window.__adminBusinesses || []).find(b => b.id === r.business_id);
+    const automation = automationCatalog.find(a => a.key === r.automation_key);
+    return `
+      <div class="biz-row">
+        <div>
+          <div class="name">${automation ? automation.name : r.automation_key}</div>
+          <div class="industry">${biz ? biz.name : 'Unknown business'}</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="markAutomationActive('${r.business_id}','${r.automation_key}')">Mark Active</button>
+      </div>`;
+  }).join('');
+}
+
+async function markAutomationActive(bizId, key){
+  const { error } = await sb.from('automation_activations').update({
+    status: 'active', activated_at: new Date().toISOString(),
+  }).eq('business_id', bizId).eq('automation_key', key);
+  if(!error){
+    window.__pendingRequests = (window.__pendingRequests || []).filter(r => !(r.business_id === bizId && r.automation_key === key));
+    document.getElementById('adminTotalAuto').textContent = window.__pendingRequests.length;
+    renderAdminRequests();
+    // if admin is currently viewing this business, refresh its automation status too
+    if(currentBusinessId === bizId){ await loadAutomationCatalog(); renderAutomationList(); }
+  }
+}
+
+function renderAdminBizList(){
+  const list = window.__adminBusinesses || [];
+  const el = document.getElementById('adminBizList');
+  if(!list.length){ el.innerHTML = '<div class="empty-state">No pilot partners yet.</div>'; return; }
+  el.innerHTML = list.map(b => `
+    <div class="biz-row">
+      <div>
+        <div class="name">${b.name || 'Unnamed'}</div>
+        <div class="industry">${b.industry || 'No industry set'}</div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="viewBusinessAsAdmin('${b.id}')">View Dashboard</button>
+    </div>`).join('');
+}
+
+async function viewBusinessAsAdmin(bizId){
+  await setViewingBusiness(bizId, true);
+  renderDashboard();
+  showPage('dashboard');
+}
+
+// ---------- NAV ----------
+function showPage(name){
+  document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+  document.getElementById('page-' + name).style.display = 'block';
+  const MORE_SUBPAGES = ['team','advisor','reports','challenges','integrations'];
+  const navTarget = MORE_SUBPAGES.includes(name) ? 'more' : name;
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === navTarget));
+  if(name === 'assessment'){ startWizard(); }
+  if(name === 'opportunities'){ renderOpportunities(); }
+  if(name === 'automation'){ renderAutomationCenter(); }
+  if(name === 'admin'){ renderAdminBizList(); }
+  if(name === 'estimates'){ loadEstimates(); }
+  if(name === 'team'){ loadTeam(); }
+  if(name === 'advisor'){ renderAdvisor(); }
+  if(name === 'reports'){ renderReport(); }
+  if(name === 'challenges'){ loadChallenges(); }
+  if(name === 'integrations'){ loadIntegrations(); }
+}
+
+// ---------- DATA LOADING ----------
+async function loadLatestAssessment(){
+  const { data } = await sb.from('assessments').select('*').eq('business_id', currentBusinessId)
+    .order('created_at', {ascending:false}).limit(1);
+  latestAssessment = (data && data[0]) || null;
+  if(latestAssessment){
+    const { data:opps } = await sb.from('opportunities').select('*').eq('assessment_id', latestAssessment.id).order('rank');
+    latestOpportunities = opps || [];
+  } else {
+    latestOpportunities = [];
+  }
+}
+
+async function loadAutomationCatalog(){
+  const { data:catalog } = await sb.from('automation_catalog').select('*').order('category');
+  automationCatalog = catalog || [];
+  const { data:activations } = await sb.from('automation_activations').select('*').eq('business_id', currentBusinessId);
+  automationStatus = {};
+  (activations || []).forEach(a => automationStatus[a.automation_key] = a.status);
+}
+
+// ---------- DASHBOARD ----------
+function renderDashboard(){
+  if(!latestAssessment){
+    document.getElementById('dashNoAssessment').style.display = 'block';
+    document.getElementById('dashContent').style.display = 'none';
+    return;
+  }
+  document.getElementById('dashNoAssessment').style.display = 'none';
+  document.getElementById('dashContent').style.display = 'block';
+
+  const score = latestAssessment.health_score || 0;
+  document.getElementById('healthScoreNum').textContent = score;
+  const level = latestAssessment.maturity_level || 'Reactive';
+  const levelEl = document.getElementById('maturityLevelLabel');
+  levelEl.textContent = level;
+  levelEl.className = 'level-pill level-' + level;
+
+  const circumference = 238.7;
+  const offset = circumference - (circumference * Math.min(score,100) / 100);
+  document.getElementById('gaugeArc').style.strokeDashoffset = offset;
+
+  document.getElementById('monthlyOppVal').textContent = fmtMoney(latestAssessment.monthly_opportunity);
+  document.getElementById('annualOppVal').textContent = fmtMoney(latestAssessment.annual_opportunity);
+
+  const catScores = latestAssessment.category_scores || {};
+  const breakdownEl = document.getElementById('maturityBreakdown');
+  const catKeys = Object.keys(catScores);
+  breakdownEl.innerHTML = catKeys.length ? catKeys.map(k => `
+    <div style="margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:5px;">
+        <span>${k}</span><span style="color:var(--ink-soft);">${catScores[k]}/100</span>
+      </div>
+      <div class="opp-bar"><div class="opp-bar-fill" style="width:${catScores[k]}%; background:${catScores[k]>=65?'var(--success)':catScores[k]>=40?'var(--gold)':'var(--danger)'};"></div></div>
+    </div>`).join('') : '<div class="empty-state">Run a new scan to see your category breakdown.</div>';
+
+  const top = latestOpportunities[0];
+  document.getElementById('nbaText').textContent = top
+    ? `Focus on ${top.category} — your biggest opportunity at ${fmtMoney(top.monthly_value)}/mo`
+    : 'Complete your assessment to see your next best action.';
+
+  // Recommended automations = top 3 catalog items matching biz industry, not yet active
+  const industry = (currentBusiness && currentBusiness.industry) || null;
+  const recs = automationCatalog.filter(a => {
+    const status = automationStatus[a.key] || 'available';
+    const industryMatch = !industry || !a.industries || a.industries.length === 0 || a.industries.includes(industry);
+    return status !== 'active' && industryMatch;
+  }).slice(0,3);
+  const recEl = document.getElementById('recAutomations');
+  recEl.innerHTML = recs.length ? recs.map(a => `
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line);">
+      <span style="font-size:13.5px;">${a.name}</span>
+      <span style="color:var(--success); font-size:12.5px; font-weight:600;">$${a.price_min.toLocaleString()}-${a.price_max.toLocaleString()}/mo</span>
+    </div>`).join('') : '<div class="empty-state">All caught up — nice work.</div>';
+}
+
+function fmtMoney(n){
+  n = Number(n) || 0;
+  return '$' + n.toLocaleString(undefined, {maximumFractionDigits:0});
+}
+
+// ---------- ASSESSMENT WIZARD ----------
+function startWizard(){
+  wizardStep = 0;
+  wizardAnswers = (latestAssessment && latestAssessment.answers) ? {...latestAssessment.answers} : {};
+  renderWizardStep();
+}
+
+function renderProgressTrack(){
+  const track = document.getElementById('progressTrack');
+  track.innerHTML = WIZARD_STEPS.map((_, i) =>
+    `<div class="progress-seg ${i <= wizardStep ? 'done' : ''}"></div>`).join('');
+}
+
+function renderWizardStep(){
+  renderProgressTrack();
+  const step = WIZARD_STEPS[wizardStep];
+  const card = document.getElementById('wizardCard');
+  let html = `<h3 style="margin-bottom:16px;">${step.title}</h3>`;
+  step.fields.forEach(f => {
+    const val = wizardAnswers[f.key] ?? '';
+    if(f.type === 'toggle'){
+      const on = !!wizardAnswers[f.key];
+      html += `<div class="toggle-row"><label style="margin:0;">${f.label}</label>
+        <button class="toggle ${on?'on':''}" onclick="toggleField('${f.key}')"><div class="knob"></div></button></div>`;
+    } else if(f.type === 'select'){
+      html += `<div class="field"><label>${f.label}</label><select onchange="setField('${f.key}', this.value)">
+        <option value="">Select...</option>
+        ${f.options.map(o => `<option value="${o}" ${val===o?'selected':''}>${o}</option>`).join('')}
+      </select></div>`;
+    } else {
+      html += `<div class="field"><label>${f.label}</label>
+        <input type="${f.type}" value="${val}" oninput="setField('${f.key}', this.value)"></div>`;
+    }
+  });
+  html += `<div class="wizard-nav">`;
+  if(wizardStep > 0) html += `<button class="btn btn-outline" onclick="wizardBack()">Back</button>`;
+  if(wizardStep < WIZARD_STEPS.length - 1){
+    html += `<button class="btn btn-primary btn-full" onclick="wizardNext()">Next</button>`;
+  } else {
+    html += `<button class="btn btn-primary btn-full" onclick="calculateAndSave()">Calculate My Score</button>`;
+  }
+  html += `</div>`;
+  card.innerHTML = html;
+}
+
+function setField(key, val){ wizardAnswers[key] = val; }
+function toggleField(key){ wizardAnswers[key] = !wizardAnswers[key]; renderWizardStep(); }
+function wizardNext(){ wizardStep++; renderWizardStep(); }
+function wizardBack(){ wizardStep--; renderWizardStep(); }
+
+function calculateScore(answers){
+  // Category scoring, 0-100 overall, weighted heuristic (mirrors RevenueOS's Maturity Score model)
+  let score = 0;
+  const missedCalls = Number(answers.missed_calls_month) || 0;
+  const avgTicket = Number(answers.avg_ticket) || 150;
+  const estimatesSent = Number(answers.estimates_sent) || 0;
+  const closeRate = Number(answers.close_rate) || 0;
+  const noShowRate = Number(answers.no_show_rate) || 0;
+  const unpaidInvoices = Number(answers.unpaid_invoices) || 0;
+  const teamSize = Number(answers.team_size) || 1;
+
+  if(answers.has_textback) score += 15; 
+  if(closeRate >= 60) score += 20; else if(closeRate >= 40) score += 12; else if(closeRate > 0) score += 5;
+  if(answers.followup_speed === 'Same day') score += 15; else if(answers.followup_speed === 'Next day') score += 10;
+  if(answers.has_retention) score += 15;
+  if(noShowRate < 10) score += 10;
+  if(answers.scheduling_process === 'Advanced software') score += 15; else if(answers.scheduling_process === 'Basic software') score += 8;
+  if(unpaidInvoices < 3) score += 10;
+  score = Math.min(100, Math.max(0, Math.round(score)));
+
+  const level = MATURITY_LEVELS.find(l => score >= l.min && score <= l.max) || MATURITY_LEVELS[0];
+
+  // Category breakdown, 0-100 each, for the Maturity Score bars on the dashboard
+  const category_scores = {
+    'Lead Capture': answers.has_textback ? 90 : (missedCalls > 0 ? 25 : 60),
+    'Sales & Follow-Up': closeRate >= 60 ? 90 : closeRate >= 40 ? 65 : closeRate > 0 ? 35 : 20,
+    'Retention & Scheduling': (answers.has_retention ? 50 : 10) + (noShowRate < 10 ? 40 : noShowRate < 20 ? 20 : 0),
+    'Operations': (answers.scheduling_process === 'Advanced software' ? 60 : answers.scheduling_process === 'Basic software' ? 35 : 15) + (unpaidInvoices < 3 ? 30 : 10),
+  };
+  Object.keys(category_scores).forEach(k => category_scores[k] = Math.min(100, Math.max(0, Math.round(category_scores[k]))));
+
+  // Opportunity categories with $/mo estimates
+  const opps = [];
+  const missedCallValue = missedCalls * avgTicket * 0.3;
+  if(missedCallValue > 0) opps.push({category:'Missed Calls', monthly_value: missedCallValue});
+
+  const closeRateGap = Math.max(0, 70 - closeRate) / 100;
+  const followupValue = estimatesSent * avgTicket * closeRateGap * 0.5;
+  if(followupValue > 0) opps.push({category:'Estimate Follow-Up', monthly_value: followupValue});
+
+  const noShowValue = noShowRate > 0 ? (teamSize * 4 * noShowRate/100 * avgTicket) : 0;
+  if(noShowValue > 0) opps.push({category:'No-Shows', monthly_value: noShowValue});
+
+  const collectionsValue = unpaidInvoices * avgTicket * 0.6;
+  if(collectionsValue > 0) opps.push({category:'Unpaid Invoices', monthly_value: collectionsValue});
+
+  if(!answers.has_retention) opps.push({category:'Rebooking / Retention', monthly_value: teamSize * avgTicket * 3});
+
+  const total = opps.reduce((s,o) => s + o.monthly_value, 0) || 1;
+  opps.forEach(o => o.pct_of_total = Math.round((o.monthly_value/total)*100));
+  opps.sort((a,b) => b.monthly_value - a.monthly_value);
+  opps.forEach((o,i) => { o.rank = i+1; o.annual_value = o.monthly_value * 12; });
+
+  return {
+    health_score: score,
+    maturity_level: level.name,
+    monthly_opportunity: Math.round(total),
+    annual_opportunity: Math.round(total*12),
+    opportunities: opps,
+    category_scores,
+  };
+}
+
+async function calculateAndSave(){
+  const result = calculateScore(wizardAnswers);
+  const { data:assessment, error } = await sb.from('assessments').insert({
+    business_id: currentBusinessId,
+    answers: wizardAnswers,
+    health_score: result.health_score,
+    maturity_level: result.maturity_level,
+    monthly_opportunity: result.monthly_opportunity,
+    annual_opportunity: result.annual_opportunity,
+    category_scores: result.category_scores,
+  }).select().single();
+
+  if(error){ alert('Could not save assessment: ' + error.message); return; }
+
+  const oppRows = result.opportunities.map(o => ({
+    assessment_id: assessment.id,
+    business_id: currentBusinessId,
+    category: o.category,
+    monthly_value: Math.round(o.monthly_value),
+    annual_value: Math.round(o.annual_value),
+    pct_of_total: o.pct_of_total,
+    rank: o.rank,
+  }));
+  if(oppRows.length) await sb.from('opportunities').insert(oppRows);
+
+  await sb.from('businesses').update({ opportunity_scan_completed_at: new Date().toISOString() }).eq('id', currentBusinessId);
+
+  await loadLatestAssessment();
+  renderDashboard();
+  showPage('dashboard');
+}
+
+// ---------- OPPORTUNITIES ----------
+function renderOpportunities(){
+  const summaryEl = document.getElementById('oppSummary');
+  const listEl = document.getElementById('oppList');
+  if(!latestAssessment){
+    summaryEl.innerHTML = '';
+    listEl.innerHTML = '<div class="empty-state">Run your Opportunity Scan first.</div>';
+    return;
+  }
+  summaryEl.innerHTML = `
+    <div class="stat"><div class="label">Total Monthly</div><div class="value success">${fmtMoney(latestAssessment.monthly_opportunity)}</div></div>
+    <div class="stat"><div class="label">Annual Potential</div><div class="value gold">${fmtMoney(latestAssessment.annual_opportunity)}</div></div>
+  `;
+  listEl.innerHTML = latestOpportunities.length ? latestOpportunities.map(o => `
+    <div class="opp-row">
+      <div class="opp-rank">${o.rank}</div>
+      <div class="opp-info">
+        <div class="name">${o.category}</div>
+        <div class="pct">${o.pct_of_total}% of total opportunity</div>
+        <div class="opp-bar"><div class="opp-bar-fill" style="width:${o.pct_of_total}%"></div></div>
+      </div>
+      <div class="opp-val">
+        <div class="mo">${fmtMoney(o.monthly_value)}/mo</div>
+        <div class="yr">${fmtMoney(o.annual_value)}/yr</div>
+      </div>
+    </div>`).join('') : '<div class="empty-state">No opportunities found yet.</div>';
+}
+
+// ---------- AUTOMATION CENTER ----------
+function renderAutomationCenter(){
+  const categories = ['All', ...new Set(automationCatalog.map(a => a.category))];
+  document.getElementById('autoChips').innerHTML = categories.map(c =>
+    `<button class="chip ${c===activeCategory?'active':''}" onclick="filterAutomations('${c}')">${c}</button>`).join('');
+  renderAutomationList();
+}
+
+function filterAutomations(cat){
+  activeCategory = cat;
+  renderAutomationCenter();
+}
+
+function renderAutomationList(){
+  const listEl = document.getElementById('autoList');
+  const industry = (currentBusiness && currentBusiness.industry) || null;
+  let items = automationCatalog.filter(a => activeCategory === 'All' || a.category === activeCategory);
+  if(!items.length){ listEl.innerHTML = '<div class="empty-state">No automations in this category.</div>'; return; }
+
+  listEl.innerHTML = items.map(a => {
+    const status = automationStatus[a.key] || 'available';
+    const statusLabel = {active:'Active', guided_setup:'Guided Setup', pilot_access:'Pilot Access', requested:'Requested', roadmap:'Roadmap', available:'Available'}[status];
+    const actionBtn = status === 'active' ? ''
+      : status === 'requested' ? `<button class="btn btn-outline btn-sm" disabled>Request Sent</button>`
+      : `<button class="btn btn-primary btn-sm" onclick="requestAutomation('${a.key}')">Activate</button>`;
+    return `
+      <div class="card auto-card">
+        <div class="auto-head">
+          <div>
+            <div class="auto-cat">${a.category}</div>
+            <h3>${a.name}</h3>
+          </div>
+          <span class="status-pill status-${status}">${statusLabel}</span>
+        </div>
+        <div class="auto-price">$${(a.price_min||0).toLocaleString()}–${(a.price_max||0).toLocaleString()}/mo potential</div>
+        <div class="auto-desc">${a.description || ''}</div>
+        <div class="auto-how"><b>How it works:</b> ${a.how_it_works || ''}</div>
+        ${actionBtn}
+      </div>`;
+  }).join('');
+}
+
+async function requestAutomation(key){
+  const { error } = await sb.from('automation_activations').upsert({
+    business_id: currentBusinessId,
+    automation_key: key,
+    status: 'requested',
+  }, { onConflict: 'business_id,automation_key' });
+  if(!error){
+    automationStatus[key] = 'requested';
+    renderAutomationList();
+  }
+}
+
+// ---------- ESTIMATES ----------
+let estimatesData = [];
+
+async function loadEstimates(){
+  const { data } = await sb.from('estimates').select('*').eq('business_id', currentBusinessId).order('created_at', {ascending:false});
+  estimatesData = data || [];
+  renderEstimates();
+}
+
+function renderEstimates(){
+  const pending = estimatesData.filter(e => e.status === 'pending' || e.status === 'follow_up');
+  const won = estimatesData.filter(e => e.status === 'won');
+  const lost = estimatesData.filter(e => e.status === 'lost');
+  const atRisk = pending.reduce((s,e) => s + Number(e.amount||0), 0);
+  const wonRevenue = won.reduce((s,e) => s + Number(e.amount||0), 0);
+
+  document.getElementById('estPendingCount').textContent = pending.length;
+  document.getElementById('estAtRisk').textContent = fmtMoney(atRisk);
+  document.getElementById('estWonRevenue').textContent = fmtMoney(wonRevenue);
+  document.getElementById('estLostCount').textContent = lost.length;
+
+  const listEl = document.getElementById('estimatesList');
+  if(!estimatesData.length){ listEl.innerHTML = '<div class="card empty-state">No estimates tracked yet — add your first one above.</div>'; return; }
+
+  listEl.innerHTML = estimatesData.map(e => {
+    const statusLabel = {pending:'Follow Up Needed', follow_up:'Follow Up Needed', won:'Won', lost:'Lost'}[e.status] || e.status;
+    return `
+      <div class="card est-card">
+        <div class="est-head">
+          <div>
+            <div class="name">${e.customer_name}</div>
+            <span class="status-pill status-${e.status}">${statusLabel}</span>
+          </div>
+          <div class="amount">${fmtMoney(e.amount)}</div>
+        </div>
+        ${e.notes ? `<div class="est-notes">${e.notes}</div>` : ''}
+        <div class="est-actions">
+          <button class="btn btn-outline btn-sm" onclick="setEstimateStatus('${e.id}','won')">Won</button>
+          <button class="btn btn-outline btn-sm" onclick="setEstimateStatus('${e.id}','lost')">Lost</button>
+          <button class="btn btn-outline btn-sm" onclick="setEstimateStatus('${e.id}','follow_up')">Follow Up</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function toggleAddEstimateForm(){
+  const form = document.getElementById('addEstimateForm');
+  form.style.display = form.style.display === 'none' ? 'block' : 'none';
+}
+
+async function saveEstimate(){
+  const customer_name = document.getElementById('estCustomerName').value.trim();
+  const amount = Number(document.getElementById('estAmount').value) || 0;
+  const notes = document.getElementById('estNotes').value.trim();
+  if(!customer_name){ alert('Enter a customer name.'); return; }
+
+  const { error } = await sb.from('estimates').insert({
+    business_id: currentBusinessId, customer_name, amount, notes, status:'pending',
+  });
+  if(error){ alert('Could not save estimate: ' + error.message); return; }
+
+  document.getElementById('estCustomerName').value = '';
+  document.getElementById('estAmount').value = '';
+  document.getElementById('estNotes').value = '';
+  document.getElementById('addEstimateForm').style.display = 'none';
+  await loadEstimates();
+}
+
+async function setEstimateStatus(id, status){
+  const { error } = await sb.from('estimates').update({ status }).eq('id', id);
+  if(!error){
+    const e = estimatesData.find(x => x.id === id);
+    if(e) e.status = status;
+    renderEstimates();
+  }
+}
+
+// ---------- TEAM INTELLIGENCE ----------
+let teamData = [];
+
+async function loadTeam(){
+  const { data } = await sb.from('team_members').select('*').eq('business_id', currentBusinessId).order('revenue', {ascending:false});
+  teamData = data || [];
+  renderTeam();
+}
+
+function renderTeam(){
+  const totalRevenue = teamData.reduce((s,t) => s + Number(t.revenue||0), 0);
+  document.getElementById('teamRevenue').textContent = fmtMoney(totalRevenue);
+  document.getElementById('teamSize').textContent = teamData.length;
+  const listEl = document.getElementById('teamList');
+  if(!teamData.length){ listEl.innerHTML = '<div class="card empty-state">No team members added yet.</div>'; return; }
+  listEl.innerHTML = teamData.map(t => `
+    <div class="card tight" style="margin-bottom:10px;">
+      <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+        <div><b>${t.name}</b><div style="font-size:12px; color:var(--ink-soft);">${t.role||''}</div></div>
+        <button class="btn-outline btn-sm" style="border:none; color:var(--danger); background:none;" onclick="deleteTeamMember('${t.id}')">✕</button>
+      </div>
+      <div class="grid2">
+        <div class="stat" style="padding:10px;"><div class="label">Revenue</div><div class="value success" style="font-size:16px;">${fmtMoney(t.revenue)}</div></div>
+        <div class="stat" style="padding:10px;"><div class="label">Close Rate</div><div class="value" style="font-size:16px;">${t.close_rate||0}%</div></div>
+        <div class="stat" style="padding:10px;"><div class="label">Jobs Done</div><div class="value" style="font-size:16px;">${t.jobs_done||0}</div></div>
+        <div class="stat" style="padding:10px;"><div class="label">Reviews</div><div class="value" style="font-size:16px;">${t.reviews||0}</div></div>
+      </div>
+    </div>`).join('');
+}
+
+function toggleAddTeamForm(){
+  const f = document.getElementById('addTeamForm');
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+}
+
+async function saveTeamMember(){
+  const name = document.getElementById('tmName').value.trim();
+  if(!name){ alert('Enter a name.'); return; }
+  const payload = {
+    business_id: currentBusinessId,
+    name,
+    role: document.getElementById('tmRole').value.trim(),
+    revenue: Number(document.getElementById('tmRevenue').value) || 0,
+    close_rate: Number(document.getElementById('tmCloseRate').value) || 0,
+    jobs_done: Number(document.getElementById('tmJobs').value) || 0,
+  };
+  const { error } = await sb.from('team_members').insert(payload);
+  if(error){ alert('Could not save: ' + error.message); return; }
+  ['tmName','tmRole','tmRevenue','tmCloseRate','tmJobs'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('addTeamForm').style.display = 'none';
+  await loadTeam();
+}
+
+async function deleteTeamMember(id){
+  const { error } = await sb.from('team_members').delete().eq('id', id);
+  if(!error) await loadTeam();
+}
+
+// ---------- AI ADVISOR (template-driven, no external API) ----------
+const ADVISOR_QUESTIONS = [
+  {q:'Why is my revenue down this month?', a: () => {
+    if(!latestAssessment) return "Run your Opportunity Scan first so Revi has something to work with.";
+    const top = latestOpportunities[0];
+    return top ? `Your biggest leak right now is ${top.category}, costing roughly ${fmtMoney(top.monthly_value)}/mo. That's ${top.pct_of_total}% of your total opportunity — start there.` : "No major leaks detected yet — nice work.";
+  }},
+  {q:'Where are we losing the most money?', a: () => {
+    if(!latestOpportunities.length) return "Run your Opportunity Scan to see your breakdown.";
+    return latestOpportunities.slice(0,3).map(o => `${o.category}: ${fmtMoney(o.monthly_value)}/mo`).join(' • ');
+  }},
+  {q:'What should I focus on this week?', a: () => {
+    if(!latestOpportunities.length) return "Complete your assessment first.";
+    const top = latestOpportunities[0];
+    return `Focus on ${top.category}. Head to the Automation Center and activate the automation built for exactly this problem.`;
+  }},
+  {q:'How do I improve my estimate close rate?', a: () => {
+    const rate = latestAssessment && latestAssessment.answers ? Number(latestAssessment.answers.close_rate)||0 : 0;
+    if(rate >= 60) return "Your close rate is already solid. Focus energy on follow-up speed instead — same-day follow-up usually adds another 10-15%.";
+    return "Same-day follow-up is the single biggest lever here. Activate the Estimate Follow-Up Sequence automation — most owners see close rate jump within 2-3 weeks.";
+  }},
+  {q:'How do I reduce no-shows?', a: () => "Activate Appointment Confirmation & Reminders in the Automation Center — most businesses cut no-shows 60-80% within a month of turning it on."},
+  {q:'What playbook should I use first?', a: () => {
+    if(!latestOpportunities.length) return "Run your Opportunity Scan first — Revi picks the right first move based on your numbers, not a guess.";
+    return `Start with the automation tied to ${latestOpportunities[0].category} — it's your highest dollar opportunity right now.`;
+  }},
+];
+
+function renderAdvisor(){
+  const el = document.getElementById('advisorQuestions');
+  el.innerHTML = ADVISOR_QUESTIONS.map((item, i) => `<button class="advisor-q" onclick="askAdvisor(${i})">${item.q} <span>›</span></button>`).join('');
+  document.getElementById('advisorAnswer').style.display = 'none';
+}
+
+function askAdvisor(i){
+  const answer = ADVISOR_QUESTIONS[i].a();
+  const box = document.getElementById('advisorAnswer');
+  box.innerHTML = `<b>🐶 Revi says:</b><p style="margin-top:8px; font-size:14px; line-height:1.5;">${answer}</p>`;
+  box.style.display = 'block';
+}
+
+// ---------- REPORTS ----------
+function renderReport(){
+  const el = document.getElementById('reportCard');
+  if(!latestAssessment){
+    el.innerHTML = '<div class="empty-state">Run your Opportunity Scan to generate your first report.</div>';
+    return;
+  }
+  const dateStr = new Date(latestAssessment.created_at).toLocaleDateString(undefined, {year:'numeric', month:'long', day:'numeric'});
+  const risks = [];
+  if(latestAssessment.health_score < 45) risks.push('Health score is critically low — top revenue leaks are compounding.');
+  const topOpp = latestOpportunities[0];
+  if(topOpp && topOpp.pct_of_total > 35) risks.push(`${topOpp.category} alone accounts for over a third of your total opportunity.`);
+  if(!risks.length) risks.push('No critical risks flagged — keep monitoring monthly.');
+
+  el.innerHTML = `
+    <h3 style="margin-bottom:4px;">Scal3 Executive Report</h3>
+    <div style="font-size:12px; color:var(--ink-soft); margin-bottom:16px;">Generated ${dateStr}</div>
+    <div class="grid2" style="margin-bottom:16px;">
+      <div class="stat"><div class="label">Health Score</div><div class="value success">${latestAssessment.health_score}</div></div>
+      <div class="stat"><div class="label">Opportunity Found</div><div class="value gold">${fmtMoney(latestAssessment.monthly_opportunity)}/mo</div></div>
+    </div>
+    <h3 style="font-size:13.5px; margin-bottom:8px;">⚠️ Risks</h3>
+    ${risks.map(r => `<div class="risk-item">${r}</div>`).join('')}
+  `;
+}
+
+// ---------- CHALLENGES ----------
+let challengesData = [];
+
+async function loadChallenges(){
+  const { data } = await sb.from('challenges').select('*').eq('business_id', currentBusinessId).order('created_at', {ascending:false});
+  challengesData = data || [];
+  renderChallenges();
+}
+
+function renderChallenges(){
+  const el = document.getElementById('challengesList');
+  if(!challengesData.length){ el.innerHTML = '<div class="card empty-state">No challenges submitted yet.</div>'; return; }
+  const statusLabels = {submitted:'🟡 Submitted', under_review:'🟡 Under Review', planned:'🟢 Planned', declined:'⚪ Declined', resolved:'✅ Resolved'};
+  el.innerHTML = challengesData.map(c => `
+    <div class="card tight" style="margin-bottom:10px;">
+      <div style="display:flex; justify-content:space-between;">
+        <b style="font-size:14px;">${c.title}</b>
+        <span style="font-size:11.5px; color:var(--ink-soft);">${statusLabels[c.status]||c.status}</span>
+      </div>
+      <div style="font-size:13px; color:var(--ink-soft); margin-top:6px;">${c.description||''}</div>
+    </div>`).join('');
+}
+
+function toggleAddChallengeForm(){
+  const f = document.getElementById('addChallengeForm');
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+}
+
+async function saveChallenge(){
+  const title = document.getElementById('chTitle').value.trim();
+  if(!title){ alert('Enter a title.'); return; }
+  const payload = {
+    business_id: currentBusinessId,
+    title,
+    description: document.getElementById('chDesc').value.trim(),
+    urgency: document.getElementById('chUrgency').value,
+    desired_outcome: document.getElementById('chOutcome').value.trim(),
+    industry: (currentBusiness && currentBusiness.industry) || null,
+  };
+  const { error } = await sb.from('challenges').insert(payload);
+  if(error){ alert('Could not submit: ' + error.message); return; }
+  ['chTitle','chDesc','chOutcome'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('addChallengeForm').style.display = 'none';
+  await loadChallenges();
+}
+
+// ---------- INTEGRATIONS HUB ----------
+let integrationCatalog = [];
+let integrationStatus = {};
+let activeIntegCategory = 'All';
+
+async function loadIntegrations(){
+  const { data:catalog } = await sb.from('integration_catalog').select('*').order('category');
+  integrationCatalog = catalog || [];
+  const { data:activations } = await sb.from('integration_activations').select('*').eq('business_id', currentBusinessId);
+  integrationStatus = {};
+  (activations || []).forEach(a => integrationStatus[a.integration_key] = a.status);
+  renderIntegrations();
+}
+
+function renderIntegrations(){
+  const categories = ['All', ...new Set(integrationCatalog.map(i => i.category))];
+  document.getElementById('integChips').innerHTML = categories.map(c =>
+    `<button class="chip ${c===activeIntegCategory?'active':''}" onclick="filterIntegrations('${c}')">${c}</button>`).join('');
+  const items = integrationCatalog.filter(i => activeIntegCategory === 'All' || i.category === activeIntegCategory);
+  const listEl = document.getElementById('integList');
+  if(!items.length){ listEl.innerHTML = '<div class="empty-state">Nothing in this category yet.</div>'; return; }
+  listEl.innerHTML = items.map(i => {
+    const status = integrationStatus[i.key] || 'available';
+    const statusLabel = {active:'Active', guided_setup:'Guided Setup', pilot_access:'Pilot Access', requested:'Requested', roadmap:'Roadmap', available:'Available'}[status];
+    const btn = status === 'active' ? '' : status === 'requested' ? `<button class="btn btn-outline btn-sm" disabled>Request Sent</button>`
+      : `<button class="btn btn-primary btn-sm" onclick="requestIntegration('${i.key}')">Request Access</button>`;
+    return `
+      <div class="card auto-card">
+        <div class="auto-head">
+          <div><div class="auto-cat">${i.category}</div><h3>${i.name}</h3></div>
+          <span class="status-pill status-${status}">${statusLabel}</span>
+        </div>
+        <div class="auto-desc">${i.description || ''}</div>
+        ${btn}
+      </div>`;
+  }).join('');
+}
+
+function filterIntegrations(cat){ activeIntegCategory = cat; renderIntegrations(); }
+
+async function requestIntegration(key){
+  const { error } = await sb.from('integration_activations').upsert({
+    business_id: currentBusinessId, integration_key: key, status: 'requested',
+  }, { onConflict: 'business_id,integration_key' });
+  if(!error){ integrationStatus[key] = 'requested'; renderIntegrations(); }
+}
+
+// ---------- ONBOARDING WALKTHROUGH ----------
+const ONBOARDING_SLIDES = [
+  {icon:'🐾', title:'Welcome to Scal3', body:'Revi walks you through everything here — five short steps and you\'ll know exactly how this works.'},
+  {icon:'✅', title:'1. Run Your Scan', body:'Tap "Scan" and answer a few questions about your business. This is what powers everything else — your score, your opportunities, your recommendations.'},
+  {icon:'🎯', title:'2. See Your Opportunities', body:'"Opps" ranks exactly where you\'re losing revenue, in dollars — biggest leak first.'},
+  {icon:'⚡', title:'3. Activate Automations', body:'"Auto" shows automations built for your leaks. Tap Activate to request one — we set it up behind the scenes.'},
+  {icon:'📋', title:'4. Track Estimates', body:'"Track" keeps every estimate visible so nothing falls through the cracks — mark Won, Lost, or Follow Up as things move.'},
+  {icon:'🧭', title:'5. Everything Else', body:'Tap "More" anytime for Team Intelligence, the AI Advisor, Reports, Challenges, and Integrations. You can reopen this walkthrough from there too.'},
+];
+let onboardingStep = 0;
+
+function showOnboarding(force){
+  const key = 'scal3_onboarding_seen_' + currentBusinessId;
+  if(!force && localStorage.getItem(key)) return;
+  onboardingStep = 0;
+  document.getElementById('onboardingOverlay').style.display = 'flex';
+  renderOnboardingSlide();
+}
+
+function renderOnboardingSlide(){
+  const slide = ONBOARDING_SLIDES[onboardingStep];
+  const card = document.getElementById('onboardingCard');
+  const isLast = onboardingStep === ONBOARDING_SLIDES.length - 1;
+  card.innerHTML = `
+    <div style="text-align:center; font-size:40px; margin-bottom:10px;">${slide.icon}</div>
+    <h2 style="text-align:center; font-size:18px; margin-bottom:10px;">${slide.title}</h2>
+    <p style="text-align:center; font-size:13.5px; color:var(--ink-soft); line-height:1.6;">${slide.body}</p>
+    <div class="onboard-dots">${ONBOARDING_SLIDES.map((_,i) => `<div class="onboard-dot ${i===onboardingStep?'active':''}"></div>`).join('')}</div>
+    <div style="display:flex; gap:10px;">
+      ${onboardingStep > 0 ? `<button class="btn btn-outline" onclick="onboardingBack()">Back</button>` : ''}
+      <button class="btn btn-primary btn-full" onclick="${isLast ? 'closeOnboarding()' : 'onboardingNext()'}">${isLast ? "Let's Go" : 'Next'}</button>
+    </div>
+    ${!isLast ? `<div style="text-align:center; margin-top:10px;"><button style="background:none; border:none; color:var(--ink-soft); font-size:12px;" onclick="closeOnboarding()">Skip</button></div>` : ''}
+  `;
+}
+
+function onboardingNext(){ onboardingStep++; renderOnboardingSlide(); }
+function onboardingBack(){ onboardingStep--; renderOnboardingSlide(); }
+function closeOnboarding(){
+  document.getElementById('onboardingOverlay').style.display = 'none';
+  localStorage.setItem('scal3_onboarding_seen_' + currentBusinessId, '1');
+}
+
+
+
+// ---------- INIT ----------
+initAuth();
+</script>
+</body>
+</html>
